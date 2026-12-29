@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design tokens requirements</title>
+<meta name="claude:search" content="A searchable requirements catalogue for Design tokens. Each requirement is a card with an ID, grouped by category. Type to search or pick a category to filter. Also: requirements list, specification, feature catalogue.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f5f7, #15181d); --panel: light-dark(#fff, #1c2026); --sunk: light-dark(#e6e9ed, #262b33);
+  --line: light-dark(#d9dde3, #30363f); --ink: light-dark(#1b2027, #e3e7ec); --soft: light-dark(#59626f, #98a3b1);
+  --edge: light-dark(#7d8794, #6d7785); --mark: light-dark(#ffe08a, #6b5210);
+  --string: light-dark(#2b7a31, #86cf7c); --number: light-dark(#1159c7, #7cb3ff); --date: light-dark(#7a3fd1, #c3a1ff);
+  --css: light-dark(#a34e00, #f5a75c); --color: light-dark(#0b7285, #62cfe0); --secret: light-dark(#b81f63, #ff8ab8);
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
+header, .bar > div, main { max-width: 1240px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); }
+header { padding-block: 32px 12px; }
+h1 { margin: 0; font-size: clamp(28px, 4vw, 36px); font-weight: 600; line-height: 1.1; text-wrap: balance; }
+.bar { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar > div { padding-block: 12px; }
+.find { display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; }
+#search { flex: 1 1 260px; height: 48px; padding: 0 14px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; }
+#search::placeholder { color: var(--soft); opacity: 1; }
+#count { color: var(--soft); font-variant-numeric: tabular-nums; }
+.cats { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; padding: 3px; margin-inline: -3px; }
+button { font: inherit; font-size: 15px; color: inherit; background: none; border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+.cats button { flex: none; }
+button:hover { background: var(--sunk); }
+button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button span { opacity: .7; font-variant-numeric: tabular-nums; margin-inline-start: 4px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+main { padding-block: 8px 72px; }
+h2 { margin: 28px 0 12px; font-size: 21px; font-weight: 600; line-height: 1.25; }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+.cards li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px 18px; scroll-margin-top: 170px; }
+.cards li:target { outline: 2px solid var(--ink); }
+.id { font: 13px/1.5 var(--mono); color: var(--soft); text-decoration: none; display: inline-block; padding-block: 4px; }
+.id:hover { text-decoration: underline; }
+h3 { margin: 4px 0 6px; font-size: 17px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.cards p { margin: 0; color: var(--soft); font-size: 15px; }
+code { font: .92em var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+mark { background: var(--mark); color: inherit; border-radius: 2px; }
+.string { color: var(--string); } .number { color: var(--number); } .date { color: var(--date); }
+.css { color: var(--css); } .color { color: var(--color); } .secret { color: var(--secret); }
+.empty { padding-block: 48px; text-align: center; }
+.empty p { margin: 0 0 14px; }
+[hidden] { display: none !important; }
+@media (min-width: 700px) { .cats { flex-wrap: wrap; } .cards li { scroll-margin-top: 230px; } }
+@media (max-height: 520px) { .bar { position: static; } }
+@media print { .bar { display: none; } .cards li { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header><h1>Design tokens requirements</h1></header>
+<div class="bar"><div>
+  <div class="find" role="search">
+    <input id="search" type="search" aria-label="Search requirements" placeholder="Search by word or ID" autocomplete="off" spellcheck="false">
+    <span id="count" role="status"></span>
+  </div>
+  <div class="cats" id="cats" role="group" aria-label="Category"></div>
+</div></div>
+<main id="list"></main>
+<script>
+{
+  // [category, ID prefix, [[requirement, detail], …]]. IDs follow the order here, so add new ones at the end of a category.
+  // In a detail, `text` is code, and `type:text` is code in that variable type's colour.
+  const DATA = [
+    ["Libraries", "LIB", [
+      ["Create a library", "A library is created empty or from a token file, with a title, a description and an id."],
+      ["Use unique ids", "An id has `number:1` to `number:64` lowercase letters, digits, `-` or `_`, starts with a letter or digit, and is used once."],
+      ["Edit a library's details", "The title and description can be changed. The id stays, so sites keep their library."],
+      ["Delete a library", "A library can be deleted with all of its versions."],
+    ]],
+    ["Versions", "VER", [
+      ["Number versions", "Each library has versions that are numbered in order, starting at `v1`."],
+      ["Copy a version", "A new version can start as a copy of any version of the library."],
+      ["Import a version", "A new version can be made from a token file."],
+      ["Show changes before an import", "Tokens that are added, changed, removed and unchanged are listed before the version is created."],
+      ["Keep every version editable", "Tokens, title and description of any version can be changed."],
+      ["Keep at least one version", "The last version of a library cannot be deleted."],
+      ["Record who changed a version", "A version shows who created it, who saved it last, when, and which version it is based on."],
+    ]],
+    ["Tokens", "TOK", [
+      ["Browse tokens as a tree", "The tokens of a version are shown by group and can be filtered by name, value or type."],
+      ["Edit tokens", "Tokens can be added, changed, renamed and deleted. Nothing is stored until the version is saved."],
+      ["Follow aliases", "A value such as `{color.brand.primary}` takes the value of the other token, also inside composite values."],
+      ["Inherit types", "A token without a type has the type of the group around it."],
+      ["Write composite values as CSS", "Values such as a number with a unit are shown and rendered as CSS text."],
+      ["Show the resolved and the stored value", "A token shows its value, what is stored, and its reference, ready to copy."],
+      ["Refuse invalid tokens", "A token inside a token, a name with `.`, `{` or `}`, a missing alias and an alias loop are rejected, and nothing is saved."],
+    ]],
+    ["Exchange and comparison", "EXC", [
+      ["Use the DTCG format", "Libraries are imported, stored and exported in the format of the Design Tokens Community Group."],
+      ["Export a version", "A version can be downloaded as a token file."],
+      ["Compare any two versions", "Versions of the same or of different libraries are compared token by token."],
+      ["Filter a comparison", "Differences can be filtered by kind and by text."],
+    ]],
+    ["Sites", "SIT", [
+      ["Choose a library for each site", "A field in the Configuration Browser's properties sets the library of a configuration."],
+      ["Follow the latest version or keep one", "A site uses the latest version, including new ones, or a fixed version."],
+      ["Find the library of a page", "A page uses the library of the configuration it, or a page above it, refers to."],
+      ["Leave sites without a library alone", "A site without a library has no tokens, and references on its pages stay as written."],
+    ]],
+    ["Using tokens", "USE", [
+      ["Insert tokens in dialog fields", "The value picker has a Design tokens tab with the tokens of the page's site, by group."],
+      ["Store a reference", "A field stores `${design:token.path}`, so that a changed token reaches every page that uses it."],
+      ["Render token values", "Pages and `.model.json` contain the value of the token."],
+      ["Show the value while authoring", "A field shows the token's value, with a swatch for colours."],
+      ["Explain missing tokens", "When a site has no library, or its version is missing, the picker says what to do or what is missing."],
+      ["Cache values", "Values are cached for each library version, and cleared when a library or a site's choice changes."],
+    ]],
+    ["Installation and access", "INS", [
+      ["Build on value contexts", "The product needs value contexts. When it is installed first, its package waits and installs itself later."],
+      ["Install on author and publish", "Both need the package, so that authors can insert tokens and visitors get the values."],
+      ["Run on AEM 6.5", "The product runs on AEM 6.5 with Java 11, on Adobe Managed Services or on-premises."],
+      ["Respect repository rights", "Everything runs with the rights of the user. Reading needs read access under `/conf`, and changing needs write access."],
+      ["Offer the data over HTTP", "Servlets list, read, compare and change libraries, and read and set the library of a site."],
+    ]],
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const TYPED = /^(string|number|date|css|color|secret):(.+)$/;
+  const items = DATA.flatMap(([cat, prefix, list]) => list.map(([title, detail], i) => ({
+    cat, title, detail, id: `${prefix}-${String(i + 1).padStart(2, '0')}`,
+    // What the reader sees, so that every match can be highlighted.
+    parts: detail.split('`').map((t, n) => { const m = n % 2 && TYPED.exec(t); return { code: n % 2 === 1, type: m ? m[1] : '', text: m ? m[2] : t }; }),
+  })));
+  for (const r of items) r.text = `${r.id} ${r.cat} ${r.title} ${r.parts.map((p) => p.text).join('')}`.toLowerCase();
+
+  let cat = '';
+  const words = () => $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const lit = (text, find) => {
+    if (!find.length) return esc(text);
+    const any = new RegExp(`(${[...find].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+    return text.split(any).map((t, i) => (i % 2 ? `<mark>${esc(t)}</mark>` : esc(t))).join('');
+  };
+  const card = (r, find) => `<li id="${r.id}"><a class="id" href="#${r.id}" aria-label="Link to ${r.id}">${lit(r.id, find)}</a><h3>${lit(r.title, find)}</h3><p>${
+    r.parts.map((p) => (p.code ? `<code class="${p.type}">${lit(p.text, find)}</code>` : lit(p.text, find))).join('')}</p></li>`;
+
+  function draw() {
+    const find = words();
+    const found = items.filter((r) => find.every((w) => r.text.includes(w)));
+    const shown = found.filter((r) => !cat || r.cat === cat);
+    $('count').textContent = shown.length === items.length ? `${items.length} requirements` : `${shown.length} of ${items.length} requirements`;
+    for (const b of $('cats').children) {
+      const c = b.dataset.cat;
+      b.setAttribute('aria-pressed', c === cat);
+      b.lastElementChild.textContent = found.filter((r) => !c || r.cat === c).length;
+    }
+    $('list').innerHTML = DATA.map(([c]) => [c, shown.filter((r) => r.cat === c)]).filter(([, l]) => l.length)
+      .map(([c, l]) => `<section><h2>${lit(c, find)}</h2><ul class="cards">${l.map((r) => card(r, find)).join('')}</ul></section>`).join('')
+      || `<div class="empty"><p>No requirement${cat ? ` in ${esc(cat)}` : ''} matches “${esc($('search').value.trim())}”.</p>${
+        cat && found.length ? `<button type="button" id="all">Search all categories</button>` : `<button type="button" id="clear">Clear search</button>`}</div>`;
+  }
+  const toTop = () => { const y = $('list').offsetTop - document.querySelector('.bar').offsetHeight; if (scrollY > y) scrollTo(0, y); };
+  const update = () => { draw(); toTop(); };
+
+  $('cats').innerHTML = ['', ...DATA.map(([c]) => c)].map((c) => `<button type="button" data-cat="${c}">${c || 'All'} <span></span></button>`).join('');
+  $('cats').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { cat = b.dataset.cat; update(); } });
+  $('search').addEventListener('input', update);
+  $('list').addEventListener('click', (e) => {
+    if (e.target.id === 'all') cat = '';
+    else if (e.target.id === 'clear') $('search').value = '';
+    else return;
+    update();
+    $('search').focus();
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement !== $('search') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); $('search').focus(); }
+    if (e.key === 'Escape' && document.activeElement === $('search') && $('search').value) { e.preventDefault(); $('search').value = ''; update(); }
+  });
+  // A link to one requirement shows it even when the current search or category would hide it.
+  const follow = () => {
+    const id = location.hash.slice(1);
+    if (!items.some((r) => r.id === id)) return;
+    if (!$(id)) { cat = ''; $('search').value = ''; draw(); }
+    $(id).scrollIntoView();
+  };
+  addEventListener('hashchange', follow);
+
+  const start = (was) => { cat = was?.cat ?? cat; $('search').value = was?.q ?? $('search').value; draw(); follow(); };
+  start();
+  window.claude?.hot?.snapshot?.(() => ({ cat, q: $('search').value }));
+  window.claude?.hot?.ready?.((was) => { if (was?.q || was?.cat) start(was); });
+}
+</script>
+</body>
+</html>

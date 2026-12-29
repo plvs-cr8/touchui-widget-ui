@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Content projects requirements</title>
+<meta name="claude:search" content="A searchable requirements catalogue for Content projects. Each requirement is a card with an ID, grouped by category. Type to search or pick a category to filter. Also: requirements list, specification, feature catalogue.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f5f7, #15181d); --panel: light-dark(#fff, #1c2026); --sunk: light-dark(#e6e9ed, #262b33);
+  --line: light-dark(#d9dde3, #30363f); --ink: light-dark(#1b2027, #e3e7ec); --soft: light-dark(#59626f, #98a3b1);
+  --edge: light-dark(#7d8794, #6d7785); --mark: light-dark(#ffe08a, #6b5210);
+  --string: light-dark(#2b7a31, #86cf7c); --number: light-dark(#1159c7, #7cb3ff); --date: light-dark(#7a3fd1, #c3a1ff);
+  --css: light-dark(#a34e00, #f5a75c); --color: light-dark(#0b7285, #62cfe0); --secret: light-dark(#b81f63, #ff8ab8);
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
+header, .bar > div, main { max-width: 1240px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); }
+header { padding-block: 32px 12px; }
+h1 { margin: 0; font-size: clamp(28px, 4vw, 36px); font-weight: 600; line-height: 1.1; text-wrap: balance; }
+.bar { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar > div { padding-block: 12px; }
+.find { display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; }
+#search { flex: 1 1 260px; height: 48px; padding: 0 14px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; }
+#search::placeholder { color: var(--soft); opacity: 1; }
+#count { color: var(--soft); font-variant-numeric: tabular-nums; }
+.cats { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; padding: 3px; margin-inline: -3px; }
+button { font: inherit; font-size: 15px; color: inherit; background: none; border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+.cats button { flex: none; }
+button:hover { background: var(--sunk); }
+button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button span { opacity: .7; font-variant-numeric: tabular-nums; margin-inline-start: 4px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+main { padding-block: 8px 72px; }
+h2 { margin: 28px 0 12px; font-size: 21px; font-weight: 600; line-height: 1.25; }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+.cards li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px 18px; scroll-margin-top: 170px; }
+.cards li:target { outline: 2px solid var(--ink); }
+.id { font: 13px/1.5 var(--mono); color: var(--soft); text-decoration: none; display: inline-block; padding-block: 4px; }
+.id:hover { text-decoration: underline; }
+h3 { margin: 4px 0 6px; font-size: 17px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.cards p { margin: 0; color: var(--soft); font-size: 15px; }
+code { font: .92em var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+mark { background: var(--mark); color: inherit; border-radius: 2px; }
+.string { color: var(--string); } .number { color: var(--number); } .date { color: var(--date); }
+.css { color: var(--css); } .color { color: var(--color); } .secret { color: var(--secret); }
+.empty { padding-block: 48px; text-align: center; }
+.empty p { margin: 0 0 14px; }
+[hidden] { display: none !important; }
+@media (min-width: 700px) { .cats { flex-wrap: wrap; } .cards li { scroll-margin-top: 230px; } }
+@media (max-height: 520px) { .bar { position: static; } }
+@media print { .bar { display: none; } .cards li { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header><h1>Content projects requirements</h1></header>
+<div class="bar"><div>
+  <div class="find" role="search">
+    <input id="search" type="search" aria-label="Search requirements" placeholder="Search by word or ID" autocomplete="off" spellcheck="false">
+    <span id="count" role="status"></span>
+  </div>
+  <div class="cats" id="cats" role="group" aria-label="Category"></div>
+</div></div>
+<main id="list"></main>
+<script>
+{
+  // [category, ID prefix, [[requirement, detail], …]]. IDs follow the order here, so add new ones at the end of a category.
+  // In a detail, `text` is code, and `type:text` is code in that variable type's colour.
+  const DATA = [
+    ["Copying", "CPY", [
+      ["Copy fields from a dialog", "A copy mode in the dialog's header lets the author select fields instead of editing them, across all tabs."],
+      ["Select all fields with a value", "One action selects every field that is filled in."],
+      ["Copy what the dialog shows", "The values are those in the dialog at that moment, saved or not. An empty field is copied as empty."],
+      ["Copy whole multifields", "A multifield is copied with all of its items, nested ones included."],
+      ["Keep recent copies", "The browser keeps the last `number:10` copies for every page of the site, and puts each on the system clipboard."],
+      ["Copy a single value", "Any value in a project, copy or edit can be copied by itself."],
+      ["Refuse what cannot be copied", "Passwords, uploaded files and disabled fields cannot be selected."],
+    ]],
+    ["Pasting into dialogs", "PST", [
+      ["Paste from a panel beside the dialog", "A paste icon opens a panel with copied values, own edits and projects next to the open dialog."],
+      ["Attach and detach the panel", "The panel follows the dialog's position and size, or becomes a window of its own. The browser remembers the choice."],
+      ["Paste a value into a chosen field", "The author chooses a value and then the field that gets it, also inside the items of a multifield."],
+      ["Paste all fields at once", "All values of a component fill the dialog of the same or a related component. Single fields can be left out."],
+      ["Paste from the right-click menu", "A field's menu pastes the value copied last, or opens a searchable list of values that fit the field."],
+      ["Show the change before pasting", "The value now and the value after are shown before anything is filled in."],
+      ["Fill in without saving", "Pasted values are only in the dialog until the author chooses Done, and can be undone."],
+    ]],
+    ["What fits", "FIT", [
+      ["Accept only values of the same structure", "A field takes only a value of its kind, and a multifield only items whose properties it has."],
+      ["Check a field's own rules", "Length, number range and the options of a field are checked before pasting."],
+      ["Check that assets exist", "An image is only pasted when the asset is on this server."],
+      ["Remove scripts from rich text", "Rich text is cleaned of scripts before it is filled in."],
+      ["Say why a value does not fit", "Fields that cannot take a value are greyed out and give the reason."],
+      ["Restore a value that is not accepted", "A field is read again after pasting. If it did not take the value, it gets its old one back and the author is told."],
+      ["Never fill protected fields", "Read-only and disabled fields and passwords are left alone."],
+    ]],
+    ["Projects", "PRJ", [
+      ["Collect values in projects", "Fields of any number of components and pages are kept in named projects with a description."],
+      ["Create a project while copying", "A new project can be made in the window that adds values to one."],
+      ["Merge a component that is added again", "Fields that were added again are replaced, and the others are kept."],
+      ["Browse by component or page", "A project lists its components or its pages, with every property and value, and whether the page still has it."],
+      ["Search projects", "One project, or all of them, can be searched by property, value, component and page."],
+      ["Edit a project", "Its title and description can be changed, and components and fields removed."],
+      ["Update from the page", "A component in a project can take the values that its page has now."],
+      ["Show hints in the editor", "Components and fields that are in a project are marked with its name, in yellow when the saved value differs."],
+    ]],
+    ["Deploying", "DEP", [
+      ["Compare before deploying", "Every property is shown as it is on the page and as it would be, and can be unticked."],
+      ["Map to another page or site", "Values from one path are applied at the same place under another. The target of a component can be changed."],
+      ["Apply to a selected component", "The panel in the page editor applies a component's values to the one selected on the page."],
+      ["Find components that fit", "Components of the same type, of a related type, or with the same name on another site are offered first."],
+      ["Save everything or nothing", "A deployment is one save. If a part fails, no page is changed."],
+      ["Adjust links", "Links below the source path can be changed to the target path."],
+      ["Add missing components", "A component that is missing can be added when its page and container exist."],
+      ["Keep a page version", "A version of every page can be saved before it is changed."],
+      ["Keep property types", "A property that is there keeps its type when the value allows it. Component types, ids and access rights are never copied."],
+      ["Publish nothing", "Deploying and rolling back change the author instance only."],
+    ]],
+    ["Rolling back", "ROL", [
+      ["Back up what is replaced", "Every deployment of a project keeps the old values in the same save. Without a backup nothing is deployed."],
+      ["List deployments", "A project shows when it was applied, by whom and to which pages, for its last `number:100` deployments."],
+      ["Compare a backup with the pages", "The values before the deployment, as deployed and as they are now can be compared."],
+      ["Roll back chosen values", "Single values can be left out. Values that somebody changed after the deployment are marked and not ticked."],
+      ["Restore values exactly", "Types and multifields are as before, properties that were not set are removed, and components that were added are taken away."],
+      ["Undo a roll back", "A roll back has a backup too, and can be rolled back."],
+    ]],
+    ["Other environments", "ENV", [
+      ["Copy a project to another AEM", "A project is copied to the clipboard in one console and pasted in another, with a preview of what is in it."],
+      ["Export and import a file", "A project can be downloaded as a file and imported on another instance."],
+      ["Update or keep both", "When the project is there already, its content is replaced and its history kept, or both projects are kept."],
+      ["Keep environments separate", "Instances do not call each other, and no passwords are stored."],
+      ["Work when the clipboard is blocked", "A field to paste into is shown when the browser does not allow reading the clipboard."],
+      ["Keep deployments on their server", "Deployments and backups are not part of a copied or exported project."],
+    ]],
+    ["Edit history", "HIS", [
+      ["Record a user's edits", "Saving a dialog, page properties or an in-place edit is recorded with each changed value before and after, the time and the place."],
+      ["Record added and deleted components", "Adding, copying or deleting a component is recorded with the values it has or had."],
+      ["Record project actions", "Deploying, applying copied values and rolling back are recorded for the user who does it, with the project and the site the values are from."],
+      ["Record only real changes", "Fields that were saved without a change are not recorded, and neither is an edit that failed to save."],
+      ["Show users their own edits", "My edits lists them by day, with a search, in the console and in the page editor's panel."],
+      ["Reuse earlier edits", "Fields and whole edits can be copied, added to a project, pasted into a dialog or applied to a component."],
+      ["Prefer the latest value", "When several edits of the same field are added to a project, the latest value is kept."],
+      ["Keep edits private", "Users only get their own edits. Authors cannot read the storage; administrators can."],
+      ["Remove edits after 30 days", "Edits older than `number:30` days are not shown, and an hourly job deletes them."],
+      ["Leave secrets out", "Password fields, and properties with password, passphrase or secret in the name, are not recorded."],
+      ["Never block an edit", "When an edit cannot be recorded, it is still saved."],
+    ]],
+    ["Installation and access", "INS", [
+      ["Install without other products", "The product works on AEM's standard dialogs and needs no other Touch UI + Plus product."],
+      ["Install on author only", "Publish instances do not need the package."],
+      ["Run on AEM 6.5", "The product runs on AEM 6.5 with Java 11, on Adobe Managed Services or on-premises."],
+      ["Use the rights of the user", "Projects are read and changed, and pages compared and written, with the rights of the user who does it."],
+      ["Limit where values are applied", "Values are applied only to components on pages, experience fragments and templates."],
+      ["Use a separate service user for the history", "The service user has rights on the history's folder only, and is set up by the package."],
+    ]],
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const TYPED = /^(string|number|date|css|color|secret):(.+)$/;
+  const items = DATA.flatMap(([cat, prefix, list]) => list.map(([title, detail], i) => ({
+    cat, title, detail, id: `${prefix}-${String(i + 1).padStart(2, '0')}`,
+    // What the reader sees, so that every match can be highlighted.
+    parts: detail.split('`').map((t, n) => { const m = n % 2 && TYPED.exec(t); return { code: n % 2 === 1, type: m ? m[1] : '', text: m ? m[2] : t }; }),
+  })));
+  for (const r of items) r.text = `${r.id} ${r.cat} ${r.title} ${r.parts.map((p) => p.text).join('')}`.toLowerCase();
+
+  let cat = '';
+  const words = () => $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const lit = (text, find) => {
+    if (!find.length) return esc(text);
+    const any = new RegExp(`(${[...find].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+    return text.split(any).map((t, i) => (i % 2 ? `<mark>${esc(t)}</mark>` : esc(t))).join('');
+  };
+  const card = (r, find) => `<li id="${r.id}"><a class="id" href="#${r.id}" aria-label="Link to ${r.id}">${lit(r.id, find)}</a><h3>${lit(r.title, find)}</h3><p>${
+    r.parts.map((p) => (p.code ? `<code class="${p.type}">${lit(p.text, find)}</code>` : lit(p.text, find))).join('')}</p></li>`;
+
+  function draw() {
+    const find = words();
+    const found = items.filter((r) => find.every((w) => r.text.includes(w)));
+    const shown = found.filter((r) => !cat || r.cat === cat);
+    $('count').textContent = shown.length === items.length ? `${items.length} requirements` : `${shown.length} of ${items.length} requirements`;
+    for (const b of $('cats').children) {
+      const c = b.dataset.cat;
+      b.setAttribute('aria-pressed', c === cat);
+      b.lastElementChild.textContent = found.filter((r) => !c || r.cat === c).length;
+    }
+    $('list').innerHTML = DATA.map(([c]) => [c, shown.filter((r) => r.cat === c)]).filter(([, l]) => l.length)
+      .map(([c, l]) => `<section><h2>${lit(c, find)}</h2><ul class="cards">${l.map((r) => card(r, find)).join('')}</ul></section>`).join('')
+      || `<div class="empty"><p>No requirement${cat ? ` in ${esc(cat)}` : ''} matches “${esc($('search').value.trim())}”.</p>${
+        cat && found.length ? `<button type="button" id="all">Search all categories</button>` : `<button type="button" id="clear">Clear search</button>`}</div>`;
+  }
+  const toTop = () => { const y = $('list').offsetTop - document.querySelector('.bar').offsetHeight; if (scrollY > y) scrollTo(0, y); };
+  const update = () => { draw(); toTop(); };
+
+  $('cats').innerHTML = ['', ...DATA.map(([c]) => c)].map((c) => `<button type="button" data-cat="${c}">${c || 'All'} <span></span></button>`).join('');
+  $('cats').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { cat = b.dataset.cat; update(); } });
+  $('search').addEventListener('input', update);
+  $('list').addEventListener('click', (e) => {
+    if (e.target.id === 'all') cat = '';
+    else if (e.target.id === 'clear') $('search').value = '';
+    else return;
+    update();
+    $('search').focus();
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement !== $('search') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); $('search').focus(); }
+    if (e.key === 'Escape' && document.activeElement === $('search') && $('search').value) { e.preventDefault(); $('search').value = ''; update(); }
+  });
+  // A link to one requirement shows it even when the current search or category would hide it.
+  const follow = () => {
+    const id = location.hash.slice(1);
+    if (!items.some((r) => r.id === id)) return;
+    if (!$(id)) { cat = ''; $('search').value = ''; draw(); }
+    $(id).scrollIntoView();
+  };
+  addEventListener('hashchange', follow);
+
+  const start = (was) => { cat = was?.cat ?? cat; $('search').value = was?.q ?? $('search').value; draw(); follow(); };
+  start();
+  window.claude?.hot?.snapshot?.(() => ({ cat, q: $('search').value }));
+  window.claude?.hot?.ready?.((was) => { if (was?.q || was?.cat) start(was); });
+}
+</script>
+</body>
+</html>
