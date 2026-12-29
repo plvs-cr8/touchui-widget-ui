@@ -11,11 +11,17 @@ import { dialogFields } from "./form";
 import { addPasteMode } from "./pastemode";
 import { installPasteMenu } from "./pastemenu";
 import { forgetUsage, markComponents, markFields, onHint } from "./hints";
+import { recordFields } from "./record";
 import { onPanelChange, openPanel, panelContentChanged, targetChanged, togglePanel } from "./panel";
 
 const ACTION = "TWU_CONTENT_PROJECTS";
 
 function scan(): void {
+    // also page properties, which are no component to copy from
+    document.querySelectorAll<HTMLFormElement>("form.cq-dialog:not([data-twu-recorded])").forEach((form) => {
+        form.setAttribute("data-twu-recorded", "");
+        recordFields(form);
+    });
     document.querySelectorAll<HTMLFormElement>("form.cq-dialog:not([data-twu-projects])").forEach((form) => {
         if (dialogComponent(form)) {
             form.setAttribute("data-twu-projects", "");

@@ -60,6 +60,18 @@ export interface Entry extends Copy {
     match?: Match;
 }
 
+/** What the user changed in a component: `values` are those after it. */
+export interface Edit extends Copy {
+    id: string;
+    at: string;
+    action: "edited" | "added" | "removed" | "applied" | "deployed" | "rolledBack";
+    page: string;
+    projectTitle?: string;
+    /** The site a project's values were copied on. */
+    from?: string;
+    fields: (Field & { before: Record<string, Value> })[];
+}
+
 export interface ProjectInfo {
     id: string;
     title: string;

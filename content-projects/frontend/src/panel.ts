@@ -9,11 +9,13 @@ import {
     apply, bindCopy, bindDiff, button, canApply, chosen, commonStyles, date, diffHtml, esc, failed, fieldValuesHtml, get, isolate, modal, notify, onTop,
     plural, preview, projects, URL_CONSOLE
 } from "./common";
+import { actionText, editCopy, edits } from "./history";
 import { entryMatches, fieldIsSet, fieldText, partsOf, wordsIn } from "./model";
 import { pasteAll, pasteField } from "./pastemode";
 import type { Copy, Entry, Field, Item, Match, ProjectInfo, Use } from "./model";
 
 const COPIED = "copied:";
+const EDITS = "edits:";
 const frame = (inner: string) => "<svg viewBox='0 0 18 18' width='16' height='16' aria-hidden='true' focusable='false'><g fill='none' stroke='currentColor' stroke-width='1.6'>" + inner + "</g></svg>";
 const ICON_DETACH = frame("<path d='M8 3.500H3.500v11h11V10M11 2.500h4.500V7M15.200 2.800L8.500 9.500'/>");
 const ICON_ATTACH = frame("<rect x='2.500' y='3.500' width='13' height='11' rx='1'/><path d='M10.500 3.500v11'/>");
@@ -267,10 +269,10 @@ async function refresh(): Promise<void> {
         return;
     }
     const select = panel.querySelector<HTMLSelectElement>("[name=source]")!;
-    if (source && source !== COPIED && !known.some((p) => p.id === source)) {
+    if (source && source !== COPIED && source !== EDITS && !known.some((p) => p.id === source)) {
         source = "";
     }
-    select.innerHTML = "<option value='" + COPIED + "'>Copied values</option><option value=''>All projects</option>" +
+    select.innerHTML = "<option value='" + COPIED + "'>Copied values</option><option value='" + EDITS + "'>My edits</option><option value=''>All projects</option>" +
         known.map((p) => "<option value='" + esc(p.id) + "'>" + esc(p.title) + "</option>").join("");
     select.value = source;
     await list();
@@ -286,6 +288,9 @@ async function list(): Promise<void> {
     if (source === COPIED) {
         shown = copies().map((copy, index) => ({ copy, index, note: "Copied " + date(copy.at), match: fit(copy.type, type) }))
             .filter((s) => (!fits || s.match !== "different") && (!query.trim() || entryMatches(s.copy, query.trim())));
+    } else if (source === EDITS) {
+        shown = (await edits(query)).edits.map((e) => ({ copy: editCopy(e), index: -1, note: actionText(e) + " " + date(e.at), match: fit(e.type, type) }))
+            .filter((s) => !fits || s.match !== "different");
     } else {
         const params: Record<string, string> = { entries: "true" };
         Object.entries({ project: source, q: query.trim(), type, others: type && !fits ? "true" : "" }).forEach(([name, value]) => value && (params[name] = value));
@@ -326,6 +331,7 @@ function drawEntries(shown: Shown[], fitting: boolean): void {
     if (!shown.length) {
         root.innerHTML = "<p class='twu-Projects-none'>" + (query.trim() ? "Nothing matches the search." : fitting ? "Nothing here fits a " + esc(target!.title) + "."
             : source === COPIED ? "Nothing was copied yet. Open a component's dialog and use the copy icon in its header."
+            : source === EDITS ? "You changed nothing in the last 30 days."
             : known.length ? "This project is empty. Add fields to it with the copy icon in a dialog's header."
             : "There are no content projects yet. Create one with the copy icon in a dialog's header.") + "</p>";
         return;
@@ -344,7 +350,7 @@ function drawEntries(shown: Shown[], fitting: boolean): void {
                 "' title='Paste into a field of the dialog' aria-label='Paste " + esc(f.label) + "'>Paste</button>" : "") + "</dt><dd>" +
                 fieldValuesHtml(f, true, !!dialog) + "</dd>").join("") + "</dl>" +
             "<p class='twu-Projects-entryFoot'><code class='twu-Projects-path'>" + esc(s.copy.path) + "</code>" +
-            (s.entry ? "" : "<button type='button' class='twu-Copy-link' data-do='forget'>Remove</button>") + "</p></details>";
+            (s.index < 0 ? "" : "<button type='button' class='twu-Copy-link' data-do='forget'>Remove</button>") + "</p></details>";
     }).join("");
     root.querySelectorAll<HTMLElement>("[data-do]").forEach((b) => b.addEventListener("click", (e) => {
         e.preventDefault();

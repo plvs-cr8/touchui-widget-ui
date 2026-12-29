@@ -193,10 +193,11 @@ public final class Targets {
      * Apply items and commit them together: all of them are saved, or none. What an entry of a project replaces is kept
      * with the project (see {@link Deployments}).
      *
+     * @param edits gets what was changed, for the user's {@link EditHistory}
      * @return for each item its preview, taken before the change, with applied: true, or false when it was left out
      *         because of its status
      */
-    public static List<Map<String, Object>> apply(ResourceResolver resolver, List<Item> items, Options options) throws PersistenceException {
+    public static List<Map<String, Object>> apply(ResourceResolver resolver, List<Item> items, Options options, List<Edit> edits) throws PersistenceException {
         List<Map<String, Object>> results = new ArrayList<>();
         Set<String> changed = new LinkedHashSet<>();
         for (Item item : items) {
@@ -220,7 +221,7 @@ public final class Targets {
                 if (project != null && !backups.containsKey(project)) {
                     backups.put(project, new Deployments.Backup(resolver, project));
                 }
-                write(resolver, item, options, now, backups.get(project));
+                edits.add(write(resolver, item, options, now, backups.get(project)));
             }
         }
         for (String page : changed) {
@@ -234,10 +235,14 @@ public final class Targets {
     }
 
     /** @param backup where to keep what is replaced, or null for copied values that are in no project */
-    private static void write(ResourceResolver resolver, Item item, Options options, Calendar now, Deployments.Backup backup) throws PersistenceException {
+    private static Edit write(ResourceResolver resolver, Item item, Options options, Calendar now, Deployments.Backup backup) throws PersistenceException {
         Resource component = resolver.getResource(item.target);
         Resource record = backup == null ? null : backup.component(item.entry.title, item.entry.type, item.target, item.entry.id);
         boolean create = component == null;
+        Edit edit = new Edit(resolver, item.entry.id == null ? Edit.APPLIED : Edit.DEPLOYED, item.target, create ? item.entry.type : component.getResourceType());
+        edit.project = item.entry.id == null ? null : item.entry.project;
+        edit.projectTitle = item.entry.projectTitle;
+        edit.from = item.entry.origin;
         if (create) {
             int slash = item.target.lastIndexOf('/');
             Map<String, Object> props = new LinkedHashMap<>();
@@ -250,9 +255,13 @@ public final class Targets {
         List<String> names = new ArrayList<>();
         for (ProjectStore.Field f : item.entry.fields) {
             if (item.names == null || item.names.contains(f.name)) {
+                Map<String, Map<String, Object>> old = new LinkedHashMap<>();
+                Map<String, Map<String, Object>> made = new LinkedHashMap<>();
                 for (Map.Entry<String, Map<String, Object>> v : f.values.entrySet()) {
                     Map<String, Object> before = Values.read(component, v.getKey());
                     Map<String, Object> after = after(v.getValue(), before, options);
+                    old.put(v.getKey(), before);
+                    made.put(v.getKey(), after);
                     if (!Values.same(before, after)) {
                         Resource kept = record == null || create ? null : backup.value(record, f.name, f.label, component, v.getKey());
                         Values.write(component, v.getKey(), after);
@@ -261,6 +270,7 @@ public final class Targets {
                         }
                     }
                 }
+                edit.field(f.name, f.label, old, made);
                 names.add(f.name);
             }
         }
@@ -272,6 +282,7 @@ public final class Targets {
             backup.hints(record, ProjectStore.note(resolver, backup.project, item.entry.id, item.target, names, true), true);
             backup.count(names.size());
         }
+        return edit;
     }
 
     static void touch(Resource r, String property, ResourceResolver resolver, Calendar now) throws PersistenceException {

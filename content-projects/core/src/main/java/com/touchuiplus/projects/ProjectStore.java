@@ -312,7 +312,11 @@ public final class ProjectStore {
         for (Field f : e.fields) {
             text.append(f.label).append('\n').append(json(f.values)).append('\n');
         }
-        String all = text.toString().toLowerCase();
+        return hasWords(text.toString(), query);
+    }
+
+    static boolean hasWords(String text, String query) {
+        String all = text.toLowerCase();
         for (String word : query.toLowerCase().trim().split("\\s+")) {
             // values are searched as JSON text, which escapes some characters
             String escaped = json(word);

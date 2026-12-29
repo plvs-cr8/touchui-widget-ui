@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Container package: the core bundle and the ui.apps package, installed under
+    Container package: the core bundle, the ui.apps package and the ui.config package, installed under
     /apps/touch-ui-plus-content-projects-packages. This is the artifact AEM projects depend on and embed
     (com.touchuiplus:touch-ui-plus.content-projects.all, type zip), or install on its own.
 -->
@@ -42,6 +42,12 @@
                             <artifactId>touch-ui-plus.content-projects.core</artifactId>
                             <target>/apps/touch-ui-plus-content-projects-packages/application/install</target>
                         </embedded>
+                        <embedded>
+                            <groupId>com.touchuiplus</groupId>
+                            <artifactId>touch-ui-plus.content-projects.ui.config</artifactId>
+                            <type>zip</type>
+                            <target>/apps/touch-ui-plus-content-projects-packages/application/install</target>
+                        </embedded>
                     </embeddeds>
                 </configuration>
             </plugin>
@@ -62,6 +68,11 @@
         <dependency>
             <groupId>com.touchuiplus</groupId>
             <artifactId>touch-ui-plus.content-projects.core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.touchuiplus</groupId>
+            <artifactId>touch-ui-plus.content-projects.ui.config</artifactId>
+            <type>zip</type>
         </dependency>
     </dependencies>
 </project>

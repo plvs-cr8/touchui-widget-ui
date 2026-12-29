@@ -7,10 +7,11 @@ It works on AEM's standard dialogs and needs nothing else of Touch UI + Plus. In
 
 | Module | Artifact | What it is |
 |--------|----------|------------|
-| `core` | `touch-ui-plus.content-projects.core` | OSGi bundle: the projects, search, comparing and applying, the servlet |
+| `core` | `touch-ui-plus.content-projects.core` | OSGi bundle: the projects, search, comparing and applying, the edit history, the servlets |
 | `frontend` | `touch-ui-plus.content-projects.frontend` | Copy mode and the page editor's panel, and the console (TypeScript + Vite) |
 | `ui.apps` | `touch-ui-plus.content-projects.ui.apps` | The clientlibs and the console page under `/apps/touch-ui-plus/content-projects`, and the Tools entry |
-| `all` | `touch-ui-plus.content-projects.all` | Container package with the bundle and `ui.apps`. **This is what projects depend on.** |
+| `ui.config` | `touch-ui-plus.content-projects.ui.config` | OSGi configuration for author: the service user that keeps the edit history |
+| `all` | `touch-ui-plus.content-projects.all` | Container package with the bundle, `ui.apps` and `ui.config`. **This is what projects depend on.** |
 
 ## Use it in an AEM project
 
@@ -96,7 +97,7 @@ accept the value, it gets its old one back and you are told.
 The **Content projects** button in the editor's top bar, or the same action in a component's toolbar, opens a panel that
 stays next to the page, and is attached to a dialog when one opens. Drag it by its header.
 
-- Choose the copied values, one project or all of them, and search their properties, components and pages.
+- Choose the copied values, **My edits**, one project or all of them, and search their properties, components and pages.
 - **Copy a single value** with the button next to it, and paste it into any field.
 - **Apply…** on a component compares its values with the selected component on the page. Untick what should stay as it
   is, then apply. The list shows what fits the selected component: the same type, a related one (a common supertype), or
@@ -119,6 +120,7 @@ more. Choosing a hint opens the project in the panel.
 
 **Tools > Touch UI + Plus > Content Projects** (`/apps/touch-ui-plus/content-projects/content/console.html`):
 
+- **My edits**: what you changed yourself, see [My edits](#my-edits).
 - The projects on the left; **All projects** searches everything at once.
 - An open project by **Components** or by **Pages**, with every property and value, and whether the page still has it. The
   search goes over properties, values, components and pages.
@@ -165,6 +167,32 @@ paste into is shown instead. Or use a file: **Export** the project (`<id>.conten
 Then **Deploy…** there: the comparison is with that environment's pages. Environments do not call each other, so no
 passwords are stored. A project that is there already gets the new content (its history stays), or both are kept. Deployments and backups are not copied.
 
+## My edits
+
+What you change on an AEM is kept for you for **30 days**: every property with its value before and after, when, and where.
+
+| Kept | As |
+|------|----|
+| Saving a component's dialog, page properties, or editing in place | Edited |
+| Adding, copying or deleting a component, with the values it has or had | Added, Deleted |
+| Deploying a project, also one that was pasted or imported from another AEM: then with the site its values are from | Deployed |
+| Applying copied values | Applied copied values |
+| Rolling a deployment back | Rolled back |
+
+**My edits** in the console lists them by day. Select fields, or whole edits, and **Copy** them, or **Add to project…**.
+Of a field that you changed several times the latest value goes into the project. What a deleted component had can be
+copied too. In the page editor's panel, **My edits** offers the same to paste into a dialog or apply to a component.
+
+Not kept are moving and sorting components, whole pages (creating, deleting, copying), what other tools write (packages,
+rollouts, workflows, the asset and content fragment editors), and values that may be secret: password fields, and
+properties with "password", "passphrase" or "secret" in the name. Labels are known for component dialogs; other edits show
+the names of the properties. An edit whose saving failed is not kept, and one that cannot be kept is still saved.
+
+The history is stored under `/var/touch-ui-plus/edit-history`, by user. Only the bundle's service user
+(`touch-ui-plus-edit-history`, made by the configuration in `ui.config`) and administrators can read it; the servlet
+answers only with the edits of whoever asks. Every hour at a quarter past, one server of a cluster removes what is older
+than 30 days, and older edits are not shown while they wait for that.
+
 ## Permissions and storage
 
 Projects are stored under `/content/touch-ui-plus/content-projects` (a hidden folder), because AEM's `content-authors` may
@@ -186,6 +214,7 @@ GET  /bin/twu-content-projects/projects.json?project=id            one project (
 GET  /bin/twu-content-projects/projects.json?project=id&deployment=id   the backup of a deployment, compared with the pages
 GET  /bin/twu-content-projects/projects.json?entries=true&q=words  search all components (&project=id, &type=a component type that should fit; &others=true: the rest after them)
 GET  /bin/twu-content-projects/projects.json?page=/content/...     which components of a page are in projects
+GET  /bin/twu-content-projects/history.json?q=words&before=id      your own edits, 50 at a time, last first (before: the last one you have)
 POST /bin/twu-content-projects/projects.json  action=create|update|delete|add|remove|refresh|import|preview|apply|rollback
 ```
 

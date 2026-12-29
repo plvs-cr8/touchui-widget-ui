@@ -68,3 +68,14 @@
 .twu-Projects-backup h4 { margin: 12px 0 4px; font-size: 13px; }
 .twu-Projects-backup .twu-Projects-change { background: #fff; }
 .twu-Projects-backup .twu-Projects-change th, .twu-Projects-backup .twu-Projects-change td, .twu-Projects-backup .twu-Projects-change td:last-child { padding: 8px 12px; text-align: left; }
+
+.twu-Projects-picked { align-self: center; color: #6e6e6e; font-size: 13px; }
+.twu-Projects-day { margin: 20px 0 8px; font-size: 14px; }
+.twu-Projects-day:first-child { margin-top: 0; }
+.twu-Projects-when { margin-left: auto; font-size: 12px; }
+.twu-Projects-edit { background: #fff; }
+.twu-Projects-edit .twu-Projects-diffTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.twu-Projects-edit summary { padding: 8px 14px; overflow: hidden; color: #4b4b4b; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.twu-Projects-edit summary:focus-visible { outline: 2px solid #1473e6; outline-offset: -2px; }
+.twu-Projects-edit details > p { margin: 0; padding: 0 14px 8px; font-size: 12px; }
+.twu-Projects-more { text-align: center; }

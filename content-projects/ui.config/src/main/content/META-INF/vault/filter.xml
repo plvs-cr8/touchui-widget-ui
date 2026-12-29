@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The history itself (/var/touch-ui-plus/edit-history) is not in the package: installing it never touches it. -->
+<workspaceFilter version="1.0">
+    <filter root="/apps/touch-ui-plus-projects-config"/>
+</workspaceFilter>

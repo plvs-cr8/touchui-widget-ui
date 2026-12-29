@@ -8,7 +8,7 @@ without the others, except where the table says so.
 | [Dialog UI](dialog-ui/README.md) | Component dialogs loaded as JSON and rendered in the browser, the new dialog design, and the theme editor for it | nothing | author | `touch-ui-plus.dialog-ui.all` |
 | [Value contexts](value-contexts/README.md) | "Insert value from context" in dialog fields, values and transforms rendered into pages, and an API to add your own | nothing | author **and publish** | `touch-ui-plus.value-contexts.all` |
 | [Design tokens](design-tokens/README.md) | Versioned token libraries, chosen per site, inserted as `${design:token.path}` | **value contexts** | author **and publish** | `touch-ui-plus.design-tokens.all` |
-| [Content projects](content-projects/README.md) | Copy values from dialogs, collect them in projects, compare them with other pages, sites and environments and apply them there | nothing | author | `touch-ui-plus.content-projects.all` |
+| [Content projects](content-projects/README.md) | Copy values from dialogs, collect them in projects, compare them with other pages, sites and environments and apply them there; every author's own edits of the last 30 days | nothing | author | `touch-ui-plus.content-projects.all` |
 
 `touch-ui-plus.all-in-one` is one package with all four. Install either that or the separate packages, not both.
 
@@ -49,7 +49,7 @@ shared/           code used by more than one product, compiled into each (nothin
 dialog-ui/        core, frontend, ui.apps, all
 value-contexts/   core, frontend, ui.apps, all, sample (a context and a transform to copy), docs
 design-tokens/    core, frontend, ui.apps, all
-content-projects/ core, frontend, ui.apps, all
+content-projects/ core, frontend, ui.apps, ui.config, all
 all-in-one/       the four together in one package
 ```
 

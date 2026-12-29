@@ -68,8 +68,11 @@ async function json<T>(res: Response): Promise<T> {
 }
 
 export async function get<T>(params: Record<string, string> = {}): Promise<T> {
-    const query = new URLSearchParams(params).toString();
-    return json<T>(await fetch(URL_PROJECTS + (query ? "?" + query : ""), { credentials: "same-origin", headers: { Accept: "application/json" } }));
+    return request<T>(URL_PROJECTS, new URLSearchParams(params).toString());
+}
+
+export async function request<T>(url: string, query: string): Promise<T> {
+    return json<T>(await fetch(url + (query ? "?" + query : ""), { credentials: "same-origin", headers: { Accept: "application/json" } }));
 }
 
 export async function post<T>(params: Record<string, string | undefined>): Promise<T> {

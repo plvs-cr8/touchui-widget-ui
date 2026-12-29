@@ -68,7 +68,7 @@ describe("the page editor", () => {
         await settle();
         const sent = calls[calls.length - 1].params;
         expect(sent.get("title")).toBe("Spring");
-        expect(JSON.parse(sent.get("entry")!).fields.length).toBe(1);
+        expect(JSON.parse(sent.get("entry")!)[0].fields.length).toBe(1);
         expect(changed).toHaveBeenCalled();
         expect(document.querySelector(".twu-Projects-modal")).toBeNull();
     });
@@ -125,5 +125,27 @@ describe("the page editor", () => {
         await settle();
         const sent = calls.filter((c) => c.params.get("action") === "apply")[0].params;
         expect(JSON.parse(sent.get("items")!)).toEqual([{ project: "p", entry: "e1", target: PATH, names: ["a"] }]);
+    });
+
+    it("lists my edits in the panel, to paste what they changed", async () => {
+        const text = (value: string) => ({ x: { type: "String", value } });
+        serve((q) => ({ projects: [], entries: [], days: 30, more: false, edits: q.get("q") ? [] : [
+            { id: "e2", at: "2026-05-01T10:00:00Z", action: "removed", type: "site/title", title: "Heading", path: "/content/a/jcr:content/h", page: "/content/a", pageTitle: "A", fields: [{ name: "x", label: "X", values: { x: null }, before: text("was here") }] },
+            { id: "e1", at: "2026-05-01T09:00:00Z", action: "edited", type: "site/components/teaser", title: "Teaser", path: PATH, page: "/content/site/home", pageTitle: "Home", fields: [{ name: "x", label: "X", values: text("new"), before: text("old") }] }] }));
+        closePanel();
+        dialog();
+        openPanel({ paste: true });
+        await settle();
+        const select = document.querySelector<HTMLSelectElement>(".twu-Projects-panel select")!;
+        select.value = "edits:";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        await settle();
+        const list = () => document.querySelector(".twu-Projects-entries")!.textContent!;
+        // the one that fits first; of a deleted component what it had
+        expect(list().indexOf("Teaser")).toBeLessThan(list().indexOf("Heading"));
+        expect(list()).toContain("Edited");
+        expect(list()).toContain("was here");
+        expect(list()).not.toContain("Remove");
+        closePanel();
     });
 });

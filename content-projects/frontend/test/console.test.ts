@@ -14,6 +14,10 @@ const BACKUP = [{ component: "c0", title: "Teaser", type: "t", target: "/p/jcr:c
     { name: "b", label: "B", kind: "changed", since: true, changes: change("Edited", "Old B"), replaced: change("Old B", "New B") }] }];
 const settle = async () => { for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 0)); } };
 
+const text = (value: string) => ({ type: "String", value });
+const EDITS = [["e2", "Newest"], ["e1", "Older"]].map(([id, value]) => ({ id, at: "2026-05-01T10:00:00.000Z", action: "edited", type: "site/teaser", title: "Teaser", path: "/content/a/jcr:content/t", page: "/content/a", pageTitle: "A",
+    fields: [{ name: "x", label: "X", values: { x: text(value) }, before: { x: text("Before " + id) } }, { name: "y", label: "Y", values: { y: null }, before: { y: text("gone") } }] }));
+
 describe("the content projects console", () => {
     const posts: URLSearchParams[] = [];
 
@@ -25,7 +29,7 @@ describe("the content projects console", () => {
             }
             const items = () => JSON.parse(params.get("items")!).map((i: any) => ({ title: "Teaser", type: "t", target: i.target, page: "/p", pageTitle: "", status: "ready", targetType: "t", match: "exact", knownType: true, applied: true,
                 fields: [{ name: "jcr:title", label: "Title", kind: "changed", changes: [{ name: "jcr:title", before: { type: "String", value: "Old" }, after: { type: "String", value: "Hello" } }] }] }));
-            const body = url.indexOf("csrf") > 0 ? { token: "t" } : init?.body ? params.get("action") === "import" ? PROJECT : { items: params.get("action") === "rollback" ? [{ ...BACKUP[0], applied: true }] : items() } : url.indexOf("download=") > 0 ? { touchUiPlus: "content-project", version: 1, id: "spring", title: "Spring <i>", description: "", entries: PROJECT.entries } : url.indexOf("deployment=") > 0 ? { items: BACKUP } : url.indexOf("project=") > 0 ? PROJECT : url.indexOf("entries=") > 0 ? { entries: PROJECT.entries } : { projects: [INFO] };
+            const body = url.indexOf("csrf") > 0 ? { token: "t" } : init?.body ? /import|add/.test(params.get("action")!) ? PROJECT : { items: params.get("action") === "rollback" ? [{ ...BACKUP[0], applied: true }] : items() } : url.indexOf("history.json") > 0 ? { days: 30, more: false, edits: EDITS.filter((e) => url.indexOf("q=") < 0 || JSON.stringify(e).indexOf(new URLSearchParams(url.split("?")[1]).get("q")!) > 0) } : url.indexOf("download=") > 0 ? { touchUiPlus: "content-project", version: 1, id: "spring", title: "Spring <i>", description: "", entries: PROJECT.entries } : url.indexOf("deployment=") > 0 ? { items: BACKUP } : url.indexOf("project=") > 0 ? PROJECT : url.indexOf("entries=") > 0 ? { entries: PROJECT.entries } : { projects: [INFO] };
             return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
         }));
         document.body.innerHTML = "<button id='twu-projects-paste'></button><div id='twu-projects-app'></div>";
@@ -126,5 +130,27 @@ describe("the content projects console", () => {
         expect(last().querySelector("textarea")).not.toBeNull();
         expect(posts.filter((p) => p.get("action") === "import").length).toBe(1);
         last().querySelector<HTMLElement>("[data-button='0']")!.click();
+    });
+
+    it("lists my edits and adds the chosen fields to a project, oldest first", async () => {
+        $("[data-item='~edits']").click();
+        await settle();
+        expect(window.location.hash).toBe("#~edits");
+        expect(document.querySelectorAll(".twu-Projects-edit").length).toBe(2);
+        expect($(".twu-Projects-edit .is-before").textContent).toContain("Before e2");
+        const add = () => $(".twu-Console-actions [data-do=project]") as HTMLButtonElement;
+        expect(add().disabled).toBe(true);
+        document.querySelectorAll<HTMLElement>(".twu-Projects-edit [data-field=x]").forEach((b) => b.click());
+        expect($(".twu-Projects-picked").textContent).toBe("2 fields selected");
+        // two components do not fit the clipboard
+        expect(($(".twu-Console-actions [data-do=copy]") as HTMLButtonElement).disabled).toBe(true);
+        add().click();
+        await settle();
+        $(".twu-Projects-modal [data-button='1']").click();
+        await settle();
+        const sent = posts.filter((p) => p.get("action") === "add")[0];
+        const entries = JSON.parse(sent.get("entry")!);
+        expect(entries.map((e: any) => e.fields)).toEqual(["Older", "Newest"].map((v) => [{ name: "x", label: "X", values: { x: text(v) } }]));
+        expect(window.location.hash).toBe("#spring");
     });
 });

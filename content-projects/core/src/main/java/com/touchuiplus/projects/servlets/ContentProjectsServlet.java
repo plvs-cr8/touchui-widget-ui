@@ -21,10 +21,13 @@ import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.api.servlets.SlingAllMethodsServlet;
 import org.apache.sling.servlets.annotations.SlingServletPaths;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
 
 import com.day.cq.wcm.api.Page;
 import com.day.cq.wcm.api.PageManager;
 import com.touchuiplus.projects.Deployments;
+import com.touchuiplus.projects.Edit;
+import com.touchuiplus.projects.EditHistory;
 import com.touchuiplus.projects.ProjectStore;
 import com.touchuiplus.projects.Targets;
 import com.touchuiplus.shared.JsonReader;
@@ -43,7 +46,7 @@ import com.touchuiplus.shared.JsonWriter;
  * GET  ...?project=id&deployment=id                             what a deployment replaced, compared with the pages now
  * GET  ...?page=/content/site/en/page                            the components of a page that are in projects
  *
- * POST ... action=create        title, [description], [entry]     the created project
+ * POST ... action=create        title, [description], [entry]     the created project (entry: one, or a list)
  *          action=update        project, title, description
  *          action=delete        project
  *          action=add           project, entry (JSON: type, title, path, pageTitle, origin, fields)
@@ -66,6 +69,9 @@ public class ContentProjectsServlet extends SlingAllMethodsServlet {
     private static final long serialVersionUID = 1L;
 
     static final String PATH = "/bin/twu-content-projects/projects";
+
+    @Reference
+    private transient EditHistory history;
 
     @Override
     protected void doGet(SlingHttpServletRequest request, SlingHttpServletResponse response) throws IOException {
@@ -108,7 +114,7 @@ public class ContentProjectsServlet extends SlingAllMethodsServlet {
         }
     }
 
-    private static Object action(SlingHttpServletRequest request, ResourceResolver resolver) throws PersistenceException {
+    private Object action(SlingHttpServletRequest request, ResourceResolver resolver) throws PersistenceException {
         String action = String.valueOf(request.getParameter("action"));
         String project = request.getParameter("project");
         String title = request.getParameter("title");
@@ -118,7 +124,7 @@ public class ContentProjectsServlet extends SlingAllMethodsServlet {
             case "create":
                 project = ProjectStore.create(resolver, title, description);
                 if (entry != null) {
-                    ProjectStore.add(resolver, project, entry(resolver, entry));
+                    addAll(resolver, project, entry);
                 }
                 break;
             case "update":
@@ -129,7 +135,7 @@ public class ContentProjectsServlet extends SlingAllMethodsServlet {
                 resolver.commit();
                 return projects(resolver);
             case "add":
-                ProjectStore.add(resolver, project, entry(resolver, String.valueOf(entry)));
+                addAll(resolver, project, String.valueOf(entry));
                 break;
             case "remove":
                 ProjectStore.remove(resolver, project, entry, request.getParameter("field"));
@@ -147,15 +153,36 @@ public class ContentProjectsServlet extends SlingAllMethodsServlet {
                 return one("items", out);
             }
             case "apply":
-                return one("items", Targets.apply(resolver, items(resolver, request.getParameter("items")), options(request)));
+                return one("items", kept(resolver, edits ->
+                        Targets.apply(resolver, items(resolver, request.getParameter("items")), options(request), edits)));
             case "rollback":
-                return one("items", Deployments.rollback(resolver, project, String.valueOf(request.getParameter("deployment")),
-                        chosen(request.getParameter("items"))));
+                return one("items", kept(resolver, edits -> Deployments.rollback(resolver, request.getParameter("project"),
+                        String.valueOf(request.getParameter("deployment")), chosen(request.getParameter("items")), edits)));
             default:
                 throw new IllegalArgumentException("Unknown action: " + action);
         }
         resolver.commit();
         return project(resolver, project);
+    }
+
+    private interface Change {
+        Object run(List<Edit> edits) throws PersistenceException;
+    }
+
+    /** Change pages, and keep that in the user's history. */
+    private Object kept(ResourceResolver resolver, Change change) throws PersistenceException {
+        List<Edit> edits = new ArrayList<>();
+        Object result = change.run(edits);
+        history.add(resolver.getUserID(), edits);
+        return result;
+    }
+
+    /** Add one component, or a list of them. */
+    private static void addAll(ResourceResolver resolver, String project, String json) throws PersistenceException {
+        Object parsed = JsonReader.parse(json);
+        for (Object e : parsed instanceof List ? (List<?>) parsed : Arrays.asList(parsed)) {
+            ProjectStore.add(resolver, project, entry(resolver, text(e)));
+        }
     }
 
     // ------------------------------------------------------------------ parameters

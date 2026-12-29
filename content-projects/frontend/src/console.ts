@@ -9,10 +9,13 @@ import {
     addStyles, apply, bindCopy, bindDiff, button, changeHtml, check, chosen, commonStyles, date, diffHtml, esc, failed, field, fieldValuesHtml, get, inputValue,
     isChecked, modal, newProject, notify, plural, post, preview, projectFields, projects, toClipboard, URL_PROJECTS
 } from "./common";
+import { drawMyEdits } from "./myedits";
 import { entryMatches, fieldText, wordsIn } from "./model";
 import type { Deployment, Entry, Item, Preview, Project, ProjectInfo } from "./model";
 
 const ALL = "*";
+/** No project has such an id. */
+const EDITS = "~edits";
 type View = "components" | "pages" | "deployments";
 
 let root: HTMLElement;
@@ -30,6 +33,12 @@ const opened = new Set<string>();
 
 async function load(id: string): Promise<void> {
     list = await projects();
+    if (id === EDITS) {
+        active = EDITS;
+        project = null;
+        draw();
+        return;
+    }
     active = id !== ALL && list.some((p) => p.id === id) ? id : ALL;
     if (active === ALL) {
         project = null;
@@ -62,12 +71,19 @@ function draw(): void {
     history.replaceState(null, "", active === ALL ? window.location.pathname : "#" + active);
     drawSidePanel(root, {
         title: "Projects",
-        items: (list.length ? [{ id: ALL, title: "All projects", note: "Search everything" }] : []).concat(list.map((p) =>
+        items: [{ id: EDITS, title: "My edits", note: "Your changes of the last 30 days" }].concat(list.length ? [{ id: ALL, title: "All projects", note: "Search everything" }] : [], list.map((p) =>
             ({ id: p.id, title: p.title, note: plural(p.components, "component") + " · " + plural(p.pages, "page") }))),
         active,
         empty: "No projects yet",
         add: "New project"
     }, { open, add: create });
+    if (active === EDITS) {
+        drawMyEdits(main, (p) => {
+            view = "components";
+            show(p);
+        });
+        return;
+    }
     if (!list.length) {
         drawBlank(main, "Collect the changes of a feature", "A content project holds values of components from any number of pages. " +
             "Fill it from the page editor: open a dialog, choose the copy icon in its header, select fields and add them to a project. " +

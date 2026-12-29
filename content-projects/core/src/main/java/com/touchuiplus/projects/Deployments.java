@@ -281,10 +281,11 @@ public final class Deployments {
      * Put back what a deployment replaced, and commit: all that was chosen, or nothing.
      *
      * @param chosen the names of the fields to put back, by the name of their component in the backup
+     * @param edits gets what was changed, for the user's {@link EditHistory}
      * @return for each chosen component its comparison before the change, with applied
      */
     public static List<Map<String, Object>> rollback(ResourceResolver resolver, String project, String id,
-            Map<String, List<String>> chosen) throws PersistenceException {
+            Map<String, List<String>> chosen, List<Edit> edits) throws PersistenceException {
         Resource source = backup(resolver, project, id);
         Map<String, Object> note = ProjectStore.deployment(resolver, project, id);
         Backup backup = new Backup(resolver, project);
@@ -299,7 +300,7 @@ public final class Deployments {
             if (names != null) {
                 Map<String, Object> result = compare(resolver, record);
                 boolean ready = "ready".equals(result.get("status"));
-                result.put("applied", ready && restore(resolver, backup, record, names, now));
+                result.put("applied", ready && restore(resolver, backup, record, names, now, edits));
                 results.add(result);
             }
         }
@@ -327,13 +328,16 @@ public final class Deployments {
         return results;
     }
 
-    private static boolean restore(ResourceResolver resolver, Backup backup, Resource record, List<String> names, Calendar now) throws PersistenceException {
+    private static boolean restore(ResourceResolver resolver, Backup backup, Resource record, List<String> names, Calendar now, List<Edit> edits) throws PersistenceException {
         ValueMap p = record.getValueMap();
         String state = p.get("state", "");
         String target = p.get("targetPath", "");
         String entry = p.get("entry", "");
         Resource component = resolver.getResource(target);
         List<String> done = new ArrayList<>();
+        Edit edit = new Edit(resolver, Edit.ROLLED_BACK, target, component == null ? p.get("componentType", "") : component.getResourceType());
+        edit.project = backup.project;
+        edit.projectTitle = ProjectStore.existing(resolver, backup.project).getValueMap().get("jcr:title", backup.project);
         Resource mine;
         if (CREATED.equals(state) || REMOVED.equals(state)) {
             if (!names.contains(COMPONENT)) {
@@ -341,6 +345,7 @@ public final class Deployments {
             }
             mine = backup.component(p.get("componentTitle", ""), p.get("componentType", ""), target, entry);
             if (CREATED.equals(state)) {
+                edit.whole(Values.tree(component), null);
                 Values.copyNode(component, mine, "component");
                 ProjectStore.writable(mine).put("state", REMOVED);
                 String next = next(component);
@@ -353,6 +358,7 @@ public final class Deployments {
                 component = Values.copyNode(record.getChild("component"), parent, ResourceUtil.getName(target));
                 order(parent, component.getName(), p.get("next", String.class));
                 backup.created(mine, component);
+                edit.whole(null, Values.tree(component));
             }
             done.addAll(Arrays.asList(p.get("hints", new String[0])));
             backup.count(1);
@@ -360,6 +366,7 @@ public final class Deployments {
             mine = null;
             for (Map.Entry<String, List<Resource>> field : values(record).entrySet()) {
                 boolean changed = false;
+                Map<String, Map<String, Object>> before = read(component, field.getValue());
                 for (Resource v : names.contains(field.getKey()) ? field.getValue() : Collections.<Resource>emptyList()) {
                     String name = Values.checkName(v.getValueMap().get("name", ""));
                     if (!Values.same(Values.read(component, name), Values.read(v, OLD))) {
@@ -375,6 +382,7 @@ public final class Deployments {
                 }
                 if (changed) {
                     done.add(field.getKey());
+                    edit.field(field.getKey(), field.getValue().get(0).getValueMap().get("label", ""), before, read(component, field.getValue()));
                 }
             }
             if (mine == null) {
@@ -383,12 +391,22 @@ public final class Deployments {
             backup.count(done.size());
             Targets.touch(component, "jcr:lastModified", resolver, now);
         }
+        edits.add(edit);
         // the hints at the component say what the project was applied to
         boolean added = p.get("hintsAdded", true);
         List<String> hints = new ArrayList<>(Arrays.asList(p.get("hints", new String[0])));
         hints.retainAll(done);
         backup.hints(mine, ProjectStore.note(resolver, backup.project, entry, target, hints, !added), !added);
         return true;
+    }
+
+    private static Map<String, Map<String, Object>> read(Resource component, List<Resource> values) {
+        Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+        for (Resource v : values) {
+            String name = v.getValueMap().get("name", "");
+            out.put(name, Values.read(component, name));
+        }
+        return out;
     }
 
     /** Delete the nodes that were only made to hold a property, when there is nothing in them now. */

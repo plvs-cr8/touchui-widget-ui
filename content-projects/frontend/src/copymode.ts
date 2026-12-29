@@ -3,12 +3,13 @@
  */
 import { dialogComponent, pageTitle } from "./author";
 import { keep } from "./buffer";
-import { button, esc, failed, field as formField, inputValue, modal, notify, plural, post, projectFields, projects } from "./common";
+import { chooseProject } from "./chooseproject";
+import { button, failed, notify, plural, projects } from "./common";
 import { cover, headerIcon, leaveModes, onLeave, toolbar } from "./dialogmodes";
 import { dialogFields, readField } from "./form";
 import type { DialogField } from "./form";
 import { fieldIsSet } from "./model";
-import type { Copy, Project } from "./model";
+import type { Copy } from "./model";
 
 const ICON = "<svg viewBox='0 0 18 18' width='18' height='18' aria-hidden='true' focusable='false'><g fill='none' stroke='currentColor' stroke-width='1.6'>" +
     "<path d='M12 5V3.800a1 1 0 0 0-1-1H3.800a1 1 0 0 0-1 1V11a1 1 0 0 0 1 1H5' stroke-dasharray='2 1.300'/><rect x='6.200' y='6.200' width='9.300' height='9.300' rx='1'/>" +
@@ -122,7 +123,7 @@ export function addCopyMode(form: HTMLFormElement, changed: () => void): void {
 
     const toProject = async () => {
         const values = collect();
-        chooseProject(values, await projects(), (project) => {
+        chooseProject([values], await projects(), (project) => {
             notify(plural(values.fields.length, "field") + " added to \"" + project.title + "\"");
             stop();
             changed();
@@ -138,35 +139,4 @@ export function addCopyMode(form: HTMLFormElement, changed: () => void): void {
             start();
         }
     });
-}
-
-let lastProject = "";
-
-function chooseProject(copy: Copy, all: { id: string; title: string }[], done: (project: Project) => void): void {
-    const first = all.some((p) => p.id === lastProject) ? lastProject : all[0]?.id;
-    const el = modal("Add to a content project", "<p>" + esc(plural(copy.fields.length, "field")) + " of " + esc(copy.title) + ": " +
-        esc(copy.fields.map((f) => f.label).join(", ")) + "</p>" +
-        formField("Project", "<select name='project' class='twu-Projects-input'>" + all.map((p) =>
-            "<option value='" + esc(p.id) + "'" + (p.id === first ? " selected" : "") + ">" + esc(p.title) + "</option>").join("") +
-            "<option value=''>New project…</option></select>") +
-        "<div class='twu-Projects-new'>" + projectFields() + "</div>", [{ text: "Cancel" }, {
-        text: "Add", variant: "cta", run: async (root) => {
-            const id = root.querySelector<HTMLSelectElement>("[name=project]")!.value;
-            const entry = JSON.stringify(copy);
-            const project = await post<Project>(id ? { action: "add", project: id, entry }
-                : { action: "create", title: inputValue(root, "title"), description: inputValue(root, "description"), entry });
-            lastProject = project.id;
-            done(project);
-        }
-    }]);
-    const select = el.querySelector<HTMLSelectElement>("[name=project]")!;
-    const show = () => (el.querySelector<HTMLElement>(".twu-Projects-new")!.hidden = !!select.value);
-    select.addEventListener("change", () => {
-        show();
-        if (!select.value) {
-            el.querySelector<HTMLElement>("[name=title]")!.focus();
-        }
-    });
-    show();
-    (all.length ? select : el.querySelector<HTMLElement>("[name=title]")!).focus();
 }

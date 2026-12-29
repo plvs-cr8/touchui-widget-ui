@@ -7,13 +7,25 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.sling.api.resource.LoginException;
 import org.apache.sling.api.resource.Resource;
+import org.apache.sling.api.resource.ResourceResolver;
+import org.apache.sling.api.resource.ResourceResolverFactory;
 import org.apache.sling.api.resource.ValueMap;
+import org.apache.sling.api.resource.ResourceWrapper;
+import org.apache.sling.api.wrappers.ResourceResolverWrapper;
+import org.apache.sling.api.wrappers.ValueMapDecorator;
+import org.apache.sling.servlets.post.Modification;
+import org.apache.sling.testing.mock.sling.servlet.MockSlingHttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,10 +48,43 @@ class ContentProjectsTest {
     private static final String GONE = "{\"name\":\"text\",\"label\":\"Text\",\"values\":{\"text\":null}}";
 
     private final AemContext context = new AemContext();
-    private final ContentProjectsServlet servlet = new ContentProjectsServlet();
+    private ContentProjectsServlet servlet;
+    private EditHistory history;
+    private ValueMap saved;
+    private MockSlingHttpServletRequest request;
+    private Instant now = Instant.parse("2026-05-20T10:00:00Z");
 
     @BeforeEach
     void setUp() {
+        context.create().resource(EditHistory.ROOT);
+        // the mock has no user
+        request = new MockSlingHttpServletRequest(new ResourceResolverWrapper(context.resourceResolver()) {
+            @Override
+            public String getUserID() {
+                return me();
+            }
+
+            @Override
+            public ResourceResolver clone(Map<String, Object> info) throws LoginException {
+                // the mock shares changed properties between its sessions: show those from before the change
+                return new ResourceResolverWrapper(context.getService(ResourceResolverFactory.class).getResourceResolver(null)) {
+                    @Override
+                    public Resource getResource(String path) {
+                        Resource r = super.getResource(path);
+                        return r == null || !TEASER.equals(path) ? r : new ResourceWrapper(r) {
+                            @Override
+                            public ValueMap getValueMap() {
+                                return saved;
+                            }
+                        };
+                    }
+                };
+            }
+        }, context.bundleContext());
+        history = new EditHistory();
+        history.clock = () -> now = now.plusMillis(1);
+        context.registerInjectActivateService(history);
+        servlet = context.registerInjectActivateService(new ContentProjectsServlet());
         context.create().page("/content/site/home", "/t", "Home");
         context.create().page("/content/site/about", "/t", "About");
         context.create().resource("/content/site/home/jcr:content/root");
@@ -61,10 +106,10 @@ class ContentProjectsTest {
         for (int i = 0; i < params.length; i += 2) {
             map.put(params[i], params[i + 1]);
         }
-        context.request().setParameterMap(map);
-        context.request().setMethod(post ? "POST" : "GET");
+        request.setParameterMap(map);
+        request.setMethod(post ? "POST" : "GET");
         context.response().reset();
-        servlet.service(context.request(), context.response());
+        servlet.service(request, context.response());
         status = context.response().getStatus();
         String body = context.response().getOutputAsString();
         return status == 200 ? JsonReader.parseObject(body) : Collections.emptyMap();
@@ -360,6 +405,130 @@ class ContentProjectsTest {
         assertTrue(Values.same(Values.read(r, "sub/date"), json("{\"type\":\"Date\",\"value\":\"2026-05-01T08:00:00.000Z\"}")));
         Values.write(r, "sub", null);
         assertNull(r.getChild("sub"));
+    }
+
+    private List<Object> edits(String user, String query) throws Exception {
+        return new ArrayList<>((List<?>) JsonReader.parseObject(ProjectStore.json(history.list(user, query, null, 50))).get("edits"));
+    }
+
+    private static String me() {
+        return "eve";
+    }
+
+    @Test
+    void keepsDeploymentsAndRollBacksInTheHistory() throws Exception {
+        String id = deploy(TEASER, TITLE, LINKS);
+        List<Object> found = edits(me(), null);
+        assertEquals(1, found.size());
+        Map<String, Object> e = at(found, 0);
+        assertEquals("deployed", e.get("action"));
+        assertEquals("P", e.get("projectTitle"));
+        assertEquals("http://a", e.get("from"));
+        assertEquals("Home", e.get("pageTitle"));
+        assertTrue(at(e.get("fields"), 0).get("before").toString().contains("Old"));
+        rollback(id, "\"jcr:title\"");
+        e = at(edits(me(), null), 0);
+        assertEquals("rolledBack", e.get("action"));
+        assertEquals(1, size(e.get("fields")));
+
+        // and back into a project, as a list
+        post("action", "create", "title", "Mine", "entry", ProjectStore.json(edits(me(), "hello")));
+        assertEquals(200, status);
+        assertEquals(2, size(at(get("project", "mine").get("entries"), 0).get("fields")));
+        assertEquals(0, edits(me(), "nothing").size());
+        assertEquals(0, edits("somebody-else", null).size());
+    }
+
+    @Test
+    void forgetsEditsAfterThirtyDays() throws Exception {
+        deploy(TEASER, TITLE);
+        now = now.plus(Duration.ofDays(29));
+        history.run();
+        assertEquals(1, edits(me(), null).size());
+        post("action", "apply", "items", "[{\"source\":" + entry(TEASER, COUNT) + ",\"target\":\"" + TEASER + "\"}]");
+        now = now.plus(Duration.ofDays(1));
+        // not shown any more, also before the job ran
+        assertEquals(1, edits(me(), null).size());
+        assertEquals(2, count(context.resourceResolver().getResource(EditHistory.ROOT)));
+        history.run();
+        assertEquals(1, count(context.resourceResolver().getResource(EditHistory.ROOT)));
+        now = now.plus(Duration.ofDays(31));
+        history.run();
+        assertFalse(context.resourceResolver().getResource(EditHistory.ROOT).hasChildren());
+    }
+
+    private static int count(Resource r) {
+        int n = r.getValueMap().containsKey("action") ? 1 : 0;
+        for (Resource child : r.getChildren()) {
+            n += count(child);
+        }
+        return n;
+    }
+
+    /** As the POST servlet: change, tell the processor, save, and answer. */
+    private Map<String, Object> save(String to, int answer, Runnable change, List<Modification> changes, String... params) throws Exception {
+        EditRecorder recorder = context.registerInjectActivateService(new EditRecorder());
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i < params.length; i += 2) {
+            map.put(params[i], params[i + 1]);
+        }
+        request.setParameterMap(map);
+        request.setResource(context.resourceResolver().getResource(to));
+        context.resourceResolver().commit();
+        saved = new ValueMapDecorator(new LinkedHashMap<>(props(TEASER)));
+        int before = edits(me(), null).size();
+        change.run();
+        recorder.process(request, changes);
+        context.resourceResolver().commit();
+        context.response().reset();
+        recorder.doFilter(request, context.response(), (q, s) -> ((org.apache.sling.api.SlingHttpServletResponse) s).setStatus(answer));
+        List<Object> found = edits(me(), null);
+        return found.size() == before ? null : at(found, 0);
+    }
+
+    private void set(String name, String value) {
+        try {
+            Values.write(context.resourceResolver().getResource(TEASER), name, value == null ? null : json(value));
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    @Test
+    void keepsWhatADialogSaved() throws Exception {
+        String fields = "{\"fields\":[{\"name\":\"jcr:title\",\"label\":\"Title\",\"names\":[\"jcr:title\"]},{\"name\":\"count\",\"label\":\"Count\",\"names\":[\"count\"]},"
+                + "{\"name\":\"links\",\"label\":\"Links\",\"names\":[\"links\"]}],\"secret\":[\"code\"]}";
+        Map<String, Object> e = save(TEASER, 200, () -> {
+            set("jcr:title", "{\"type\":\"String\",\"value\":\"New\"}");
+            set("code", "{\"type\":\"String\",\"value\":\"1234\"}");
+            set("myPassword", "{\"type\":\"String\",\"value\":\"1234\"}");
+            set("links", LINKS.replaceFirst("^.*?\"values\":\\{\"links\":", "").replaceFirst("}}$", ""));
+            set("image/fileReference", "{\"type\":\"String\",\"value\":\"/content/dam/a.png\"}");
+        }, Arrays.asList(Modification.onModified(TEASER + "/jcr:title"), Modification.onModified(TEASER + "/code"), Modification.onModified(TEASER + "/myPassword"),
+                Modification.onCreated(TEASER + "/links/item0"), Modification.onModified(TEASER + "/links/item0/label"), Modification.onCreated(TEASER + "/image"),
+                Modification.onModified(TEASER + "/image/fileReference"), Modification.onModified(TEASER + "/jcr:lastModified")),
+            "./jcr:title", "New", "./image/fileReference", "x", ":twu-fields", fields);
+        assertEquals("edited", e.get("action"));
+        assertEquals(TEASER, e.get("path"));
+        assertEquals(3, size(e.get("fields")), e.toString());
+        assertEquals("Title", at(e.get("fields"), 0).get("label"));
+        assertTrue(at(e.get("fields"), 0).get("before").toString().contains("Old"));
+        assertEquals("links", at(e.get("fields"), 1).get("name"));
+        assertEquals("image/fileReference", at(e.get("fields"), 2).get("name"));
+        assertFalse(e.toString().contains("1234"));
+
+        // nothing changed, or not saved
+        assertNull(save(TEASER, 200, () -> { }, Arrays.asList(Modification.onModified(TEASER + "/jcr:title"))));
+        assertNull(save(TEASER, 500, () -> set("jcr:title", null), Arrays.asList(Modification.onDeleted(TEASER + "/jcr:title"))));
+        // AEM's own notes, and a component that is added to another one
+        assertNull(save(TEASER, 200, () -> set("cq:lastModifiedBy", "{\"type\":\"String\",\"value\":\"eve\"}"), Arrays.asList(Modification.onModified(TEASER + "/cq:lastModifiedBy"))));
+        e = save(TEASER, 200, () -> context.create().resource(TEASER + "/title", "sling:resourceType", "site/title", "title", "x"),
+            Arrays.asList(Modification.onCreated(TEASER + "/title"), Modification.onModified(TEASER + "/title/title")), "./title", "x", "./sling:resourceType", "site/title");
+        assertEquals("added", e.get("action"));
+        assertEquals(TEASER + "/title", e.get("path"));
+        // in place, without the fields
+        e = save(TEASER, 200, () -> set("text", "{\"type\":\"String\",\"value\":\"hi\"}"), Arrays.asList(Modification.onModified(TEASER + "/text")), "./text", "hi");
+        assertEquals("text", at(e.get("fields"), 0).get("label"));
     }
 
     private static Map<String, Object> json(String text) {

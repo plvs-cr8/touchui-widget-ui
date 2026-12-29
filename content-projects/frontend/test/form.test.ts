@@ -1,4 +1,5 @@
 import { dialogFields, propertyPath, readField } from "../src/form";
+import { fieldNames } from "../src/record";
 import type { Field } from "../src/model";
 
 const wrap = (label: string, html: string) => "<div class='coral-Form-fieldwrapper'>" + (label ? "<label class='coral-Form-fieldlabel'>" + label + "</label>" : "") + html + "</div>";
@@ -75,5 +76,11 @@ describe("reading a dialog's fields", () => {
         expect(Object.keys(f)).toEqual(["fileReference", "off"]);
         expect(Object.keys(f.fileReference.values)).toEqual(["fileName", "fileReference"]);
         expect(f.off.values).toEqual({});
+    });
+
+    it("tells the server the fields' labels and properties, and which are passwords", () => {
+        read(wrap("Title *", "<input name='./jcr:title' value='x'><input type='hidden' name='./jcr:title@Delete'>") + wrap("Secret", "<input type='password' name='./code' value='1234'>"));
+        const sent = fieldNames(document.querySelector("form")!);
+        expect(sent).toEqual({ fields: [{ name: "jcr:title", label: "Title", names: ["jcr:title"] }], secret: ["code"] });
     });
 });
